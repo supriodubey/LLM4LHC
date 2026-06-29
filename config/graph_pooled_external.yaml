@@ -1,0 +1,19 @@
+# From-scratch Transformer + DiagramEncoder in pooled_external mode: a lightweight
+# permutation-invariant set encoder over the external legs only (no GNN, so no
+# edge_feature_mode). The encoder computes in float32.
+defaults:
+  - base_graph
+  - _self_
+
+exp_name: graph_pooled_external
+model:
+  model_config:
+    diagram_token_config:
+      enabled: true
+      mode: pooled_external
+      replace_process_embedding: true
+      num_layers: 3
+      num_heads: 4
+      laplacian_pe_dim: 8
+      dropout: 0.0
+      compute_dtype: float32

@@ -1,0 +1,15 @@
+# Image encoding (Qwen3-VL only): the Feynman diagram is rendered as an image and
+# fed through the ViT path. Smaller eval batch — the long visual prefix + larger
+# shared-prefix-cache concat OOMs at the default eval batch size.
+defaults:
+  - base_qwen3vl
+  - _self_
+
+exp_name: encoding_qwen3_image
+use_image_input: true
+diagram_source: without_couplings_adaptive
+use_diagram_text: false
+training:
+  adaptive_micro_batch_token_budget: 5000000
+evaluation:
+  batchsize: 5000

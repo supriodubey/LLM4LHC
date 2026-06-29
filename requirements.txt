@@ -1,0 +1,15 @@
+torch==2.9.1
+transformers==5.0.0
+torchdiffeq==0.2.5
+tensorboard==2.18.0
+numpy==2.2.6
+matplotlib==3.9.2
+scikit-learn
+omegaconf
+hydra-core
+pillow
+tqdm
+pyyaml
+
+# Not pinned here: install flash-attn separately (it needs a CUDA toolchain; see
+# the README), and triton ships with the CUDA torch wheel.

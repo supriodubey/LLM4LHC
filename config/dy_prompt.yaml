@@ -1,0 +1,8 @@
+# Drell-Yan, text-prompt m_Z conditioning (Qwen2). The mass is written into the
+# user prompt, so the held-out m_Z=95 is reached zero-shot from the prompt.
+defaults:
+  - base_dy
+  - _self_
+
+exp_name: dy_prompt
+use_usr_prompt: true

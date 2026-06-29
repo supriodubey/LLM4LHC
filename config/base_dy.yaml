@@ -1,0 +1,121 @@
+# Shared base for the Drell-Yan m_Z parameter-conditioning runs. Composes the
+# Qwen2 encoding base and overrides the DY-specific settings: the m_Z process grid
+# (80-110 GeV in 1 GeV steps, holding out 95), a longer 400-epoch replacement
+# phase, a smaller CFM head, and DY plotting/eval. The four DY variants compose
+# this base and differ only in the conditioning mechanism (one-hot + embed
+# finetuning / mass adapter / text prompt / Qwen3-VL prompt).
+defaults:
+  - base_qwen2
+  - _self_
+
+exp_type: dy
+exp_name: ???
+strip_last_event_token: false
+use_usr_prompt: false             # no-prompt one-hot base; prompt variants override
+coordinate_options:
+  pt_cut: 0.0
+  log_pt_regulator: 1.0e-10
+
+model:
+  head:
+    hidden_dim: 256
+    cond_dim: 256
+    n_layers: 4
+
+data:
+  parton_dir: ${oc.env:JETLLM_DATA,${base_dir}/data}/DY
+  subsample: 100000
+  dynamic_subsample: null
+  train_test_val:
+  - 0.7
+  - 0.2
+  - 0.1
+  exclude_from_training_file: null
+  processes:
+  - DY_mz_80
+  - DY_mz_81
+  - DY_mz_82
+  - DY_mz_83
+  - DY_mz_84
+  - DY_mz_85
+  - DY_mz_86
+  - DY_mz_87
+  - DY_mz_88
+  - DY_mz_89
+  - DY_mz_90
+  - DY_mz_95
+  - DY_mz_100
+  - DY_mz_101
+  - DY_mz_102
+  - DY_mz_103
+  - DY_mz_104
+  - DY_mz_105
+  - DY_mz_106
+  - DY_mz_107
+  - DY_mz_108
+  - DY_mz_109
+  - DY_mz_110
+  exclude_from_training:
+  - DY_mz_95
+
+dataloader:
+  num_workers: 16
+  rotation: true
+
+backend:
+  # DY event shapes are fixed, so dynamic-shape compile guards add nothing.
+  torch_compile_dynamic: false
+
+training:
+  es_patience: 95
+  gradient_accumulation_steps: 2
+  lr: 1.0e-4
+  scheduler: WarmupStableDecay
+  warmup_frac: 0.0
+  decay_frac: 0.0
+  batch_size: 2048
+  val_batch_size: 2048
+  epochs: 400
+  full_noise_repeats: 16
+  full_noise_repeats_chunk: 16
+  compile_cfm_head: true
+  validate_every_n_epochs: 2
+  phases:
+  - type: replacement
+    epochs: 400
+    lr: 1.0e-4
+    scheduler: WarmupStableDecay
+    warmup_frac: 0.0
+    decay_frac: 0.0
+    full_noise_repeats: 16
+    full_noise_repeats_chunk: 16
+    compile_cfm_head: true
+    use_prefix_kv_cache: true
+    prefix_cache_special_token: event_start
+    prefix_cache_drift_threshold: 1.0e-2
+    replacement_modules_targets: all
+    replacement_modules_init: pretrained
+    validate_every_n_epochs: 2
+    es_patience: null
+    save_best: true
+    save_latest: true
+
+embed_finetuning:
+  enabled: false
+
+evaluation:
+  batchsize: 1024
+  nsamples: 100000
+  classifier: false
+  exclude_processes: []
+  prefix_cache:
+    enabled: true
+    drift_check: false
+    drift_threshold: 1.0e-2
+    special_token: event_start
+
+plotting:
+  preprocessed: false
+  delta: false
+  deta_dphi: false
+  auto_ranges: false

@@ -1,0 +1,13 @@
+# Drell-Yan, continuous mass adapter. A small MLP maps the scalar m_Z to the
+# process-conditioning vector (replacing the categorical embedding), so the
+# held-out m_Z=95 is reached by interpolation with no per-process finetuning.
+defaults:
+  - base_dy
+  - _self_
+
+exp_name: dy_massadapter
+use_usr_prompt: false
+mass_adapter:
+  enabled: true
+  mass_reference: 100.0
+  replace_process_embedding: true

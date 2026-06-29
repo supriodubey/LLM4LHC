@@ -1,0 +1,17 @@
+# Drell-Yan, text-prompt m_Z conditioning on the Qwen3-VL backbone (the primary
+# DY result). Mass in the prompt; held-out m_Z=95 reached zero-shot. The CFM head
+# cond_dim stays 256 (a cond projection adapts the 2048-d backbone hidden state).
+defaults:
+  - base_dy
+  - _self_
+
+exp_name: dy_prompt_qwen3
+use_usr_prompt: true
+use_diagram_text: false
+use_image_input: false
+model:
+  _target_: src.models.LLM.construct_model.LLM_Qwen3VL
+  LLM_DIR: ${base_dir}/models/qwen3-vl-2b
+data:
+  static_data_func:
+    _target_: src.models.LLM.Qwen3VL.gen_static_data.StaticDataQwen3VL.generate

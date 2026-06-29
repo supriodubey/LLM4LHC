@@ -1,0 +1,34 @@
+# Shared deltas for the finetune-on-holdout data-efficiency campaign: finetune a
+# pretrained encoding run on a single HELD-OUT process at varying training-set
+# sizes. Composed AFTER an encoding config, e.g.
+#   defaults: [encoding_qwen2_onehot, finetune_common, _self_]
+# so the process-encoding-run topology is inherited (the checkpoint loads verbatim) and only
+# these deltas apply. The held-out process, n_train level and pretrained_ckpt are
+# set per run (CLI override or the per-variant file).
+run_name: null
+plot: false
+
+finetune:
+  pretrained_ckpt: null        # path to the pretrained encoding-run checkpoint
+
+data:
+  processes: null              # set to [<held-out proc>] per run
+  exclude_from_training_file: null
+  subsample: null
+  dynamic_subsample: null
+  n_train: null                # data-efficiency level (e.g. 1000 / 10000 / 100000 / -1 for all)
+  n_test: 20000                # fixed held-out test slice (same events at every level)
+
+embed_finetuning:
+  enabled: false               # data-efficiency study trains the full topology, not just embeddings
+
+training:
+  scheduler: WarmupStableDecay
+  warmup_frac: 0.0
+  decay_frac: 1.0              # pure decay from the pretrained weights
+  gradient_accumulation_steps: 1
+  full_noise_repeats: 16
+  full_noise_repeats_chunk: 16
+  head_noise_repeats: 16
+  batch_size: 1024             # fixed across data-efficiency levels (paper); lower to <= n_train for the smallest levels
+  val_batch_size: 2048

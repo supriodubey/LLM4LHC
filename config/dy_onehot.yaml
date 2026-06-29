@@ -1,0 +1,16 @@
+# Drell-Yan, one-hot m_Z embedding. The held-out m_Z=95 row is learned by a short
+# post-training embedding finetune (the no-prompt baseline arm).
+defaults:
+  - base_dy
+  - _self_
+
+exp_name: dy_onehot
+use_usr_prompt: false
+embed_finetuning:
+  enabled: true
+  epochs: 2
+  lr: null
+  batch_size: 128
+  val_batch_size: 128
+  scheduler: null
+  es_patience: null

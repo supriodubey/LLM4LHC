@@ -1,0 +1,7 @@
+# Finetune the Qwen3-VL image encoding run on a held-out process.
+defaults:
+  - encoding_qwen3_image
+  - finetune_common
+  - _self_
+
+exp_name: finetune_qwen3_image

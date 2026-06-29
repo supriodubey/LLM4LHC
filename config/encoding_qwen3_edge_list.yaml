@@ -1,0 +1,16 @@
+# Edge-list (string) encoding (Qwen3-VL): Feynman diagram serialised as a text
+# edge-list in the prompt.
+defaults:
+  - base_qwen3vl
+  - _self_
+
+exp_name: encoding_qwen3_edge_list
+use_diagram_text: true
+diagram_source: edgelists
+use_image_input: false
+training:
+  adaptive_micro_batch_token_budget: 5000000
+evaluation:
+  # Smaller eval batch — the long edge-list prefix + shared-prefix-cache concat
+  # OOMs at the default eval batch size (same reason as encoding_qwen3_image).
+  batchsize: 5000

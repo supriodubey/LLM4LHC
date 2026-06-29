@@ -1,0 +1,6 @@
+# Default config for a bare `python run.py` (no --config-name). Points at the
+# Qwen2 one-hot encoding run; select any other campaign with
+#   python run.py --config-name=<encoding_*|dy_*|finetune_*|graph_*>
+defaults:
+  - encoding_qwen2_onehot
+  - _self_

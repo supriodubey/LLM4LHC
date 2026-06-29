@@ -1,0 +1,12 @@
+# Edge-list (string) encoding (Qwen2): the Feynman diagram is serialised as a text
+# edge-list in the prompt. Long prompts -> larger adaptive micro-batch token budget.
+defaults:
+  - base_qwen2
+  - _self_
+
+exp_name: encoding_qwen2_edge_list
+use_diagram_text: true
+diagram_source: edgelists
+use_image_input: false
+training:
+  adaptive_micro_batch_token_budget: 5000000

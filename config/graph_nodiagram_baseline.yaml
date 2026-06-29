@@ -1,0 +1,7 @@
+# From-scratch Transformer with a one-hot process embedding (no diagram encoder).
+# The baseline / reference point for the graph-encoding comparison.
+defaults:
+  - base_graph
+  - _self_
+
+exp_name: graph_nodiagram_baseline

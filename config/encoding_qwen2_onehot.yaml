@@ -1,0 +1,14 @@
+# One-hot process encoding (Qwen2). The process identity is a learned categorical
+# embedding, so held-out processes need their embedding row finetuned post-training.
+defaults:
+  - base_qwen2
+  - _self_
+
+exp_name: encoding_qwen2_onehot
+use_usr_prompt: false
+embed_finetuning:
+  enabled: true
+  epochs: 20
+  phases:
+  - type: full
+    epochs: 20

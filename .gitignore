@@ -1,0 +1,12 @@
+runs/
+/data/*
+!/data/parton/
+/data/parton/processes/
+__pycache__/
+models/
+.vscode
+!src/data/
+!src/models
+logs
+.nfs*
+.cache/

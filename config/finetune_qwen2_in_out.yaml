@@ -1,0 +1,7 @@
+# Finetune the Qwen2 in-out encoding run on a held-out process.
+defaults:
+  - encoding_qwen2_in_out
+  - finetune_common
+  - _self_
+
+exp_name: finetune_qwen2_in_out

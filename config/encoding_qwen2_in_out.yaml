@@ -1,0 +1,8 @@
+# In-out text encoding (Qwen2): the process prompt lists only incoming and outgoing
+# particles (no intermediate/propagator information).
+defaults:
+  - base_qwen2
+  - _self_
+
+exp_name: encoding_qwen2_in_out
+proc_str_format: in_out

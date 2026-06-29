@@ -1,0 +1,7 @@
+# In-interm-out text encoding (Qwen3-VL): incoming -> intermediate -> outgoing
+# particles in the user prompt (the base default).
+defaults:
+  - base_qwen3vl
+  - _self_
+
+exp_name: encoding_qwen3_in_interm_out

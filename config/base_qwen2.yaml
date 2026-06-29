@@ -1,0 +1,243 @@
+# Shared base for the Qwen2-backbone process-encoding runs.
+# A pretrained Qwen2.5-0.5B backbone is frozen; full-rank replacement modules +
+# the CFM head + the custom embeddings are trained (single `replacement` phase).
+# Per-encoding configs compose this base and override only the process-encoding
+# keys (use_usr_prompt / proc_str_format / use_diagram_text / use_image_input /
+# diagram_source) plus exp_name. Paths are read from env vars (see README):
+#   JETLLM_ROOT (repo root, holds ./models), JETLLM_DATA (parton data), JETLLM_RUNS.
+model:
+  _target_: src.models.LLM.construct_model.LLM
+  LLM_DIR: ${base_dir}/models/qwen2.5-0.5b
+  SAVE_DIR: ${run_dir}/model
+  head:
+    _target_: src.networks.adacfm.AdaLNCFMHead
+    hidden_dim: 128
+    cond_dim: 896
+    time_embed_dim: 64
+    n_layers: 6
+    zero_init_output: true
+    initializer_range: 0.1
+    dropout: 0.1
+    sampling_config:
+      rtol: 1.0e-05
+      atol: 1.0e-07
+      method: dopri5
+  attn_implementation: flash_attention_2
+  model_config:
+    from_scratch: false
+
+exp_name: ???            # set by each per-encoding config
+exp_type: parton
+model_name: LLM
+run_name: null
+base_dir: ${oc.env:JETLLM_ROOT,.}
+run_dir: ${oc.env:JETLLM_RUNS,${base_dir}/runs}/${exp_name}
+eval_dir: ${base_dir}/runs
+jobid: null
+seed: null
+debug: false
+warm_start_idx: null
+# Run index within a run directory: 0 is the first run; +resume=true reuses it,
+# warm_start_idx increments it. Defaulted here so resume / warm-start work.
+run_idx: 0
+save: true
+save_source: true
+train: true
+evaluate: true
+plot: false
+coordinates: LogPtPhiEtaLogM2
+angles_to_trigonometry: true
+use_usr_prompt: true     # base default; the one-hot encoding overrides to false
+pad_sequence: false
+strip_last_event_token: true
+minimalistic_chat_template: false
+user_prompt: ''
+
+backend:
+  dtype: float32
+  # Per-component model-parameter dtype split: backbone bf16, everything else fp32.
+  model_dtype:
+    backbone: bfloat16
+    rest: float32
+  enable_flash_sdp: true
+  enable_math_sdp: true
+  enable_mem_efficient_sdp: true
+  use_torch_compile: true
+  torch_compile_dynamic: true
+  torch_compile_mode: max-autotune-no-cudagraphs
+  torch_compile_cache_size_limit: 64
+  torch_compile_fullgraph: false
+  tf32: true
+  ddp: false
+  ddp_backend: nccl
+  ddp_find_unused_parameters: true
+  ddp_init_timeout_minutes: 90
+
+data:
+  procs: ???
+  # Per-epoch random subsample: each epoch sees a different random 100k of the
+  # per-process events (broader coverage without inflating the step count).
+  subsample: null
+  dynamic_subsample: 100000
+  train_test_val:
+  - 0.6
+  - 0.2
+  - 0.2
+  unsorting: false
+  static_data_func:
+    _target_: src.models.LLM.Qwen2.gen_static_data.StaticDataQwen2.generate
+    _partial_: true
+  parton_dir: ${oc.env:JETLLM_DATA,${base_dir}/data}/parton
+  processes: null
+  exclude_from_training_file: ${data.parton_dir}/test_split.json
+
+dataloader:
+  num_workers: 8
+  prefetch_factor: 4
+  pin_memory: true
+  persistent_workers: true
+  rotation: false
+
+training:
+  es_patience: null
+  clip_grad_norm: 1.0
+  gradient_accumulation_steps: 4
+  log_epoch_fraction: 0.1
+  tb_every_n_steps: 1
+  tb_flush_every_n_steps: 200
+  optimizer: AdamW
+  lr: 5.0e-5
+  betas:
+  - 0.9
+  - 0.999
+  eps: 1.0e-08
+  weight_decay: 0.005
+  head_lr_mult: 1.0
+  embedding_lr_mult: 1.0
+  head_weight_decay: null
+  embedding_weight_decay: null
+  scheduler: null
+  epochs: 20
+  batch_size: 6144
+  # val_batch_size must fit the smallest per-process val split.
+  val_batch_size: 8192
+  # Defer the per-step loss/grad-norm host sync to every Nth step for throughput.
+  metrics_sync_every_n_steps: 50
+  one_process_per_batch: true
+  batch_process_order: random
+  same_process_grad_accum: 1
+  validate_times_per_epoch: 1
+  # Multi-noise CFM (variance reduction): the backbone runs once per batch; the
+  # CFM head is replayed k times with independent (t, noise). Eval uses k=1.
+  head_noise_repeats: 10
+  full_noise_repeats: 10
+  # Prefix-attention training kernel (Hydragen-style decomposition, Triton dQ-only
+  # backward). The only supported split-attention kernel.
+  prefix_attention_mode: hydragen_dq_triton
+  adaptive_micro_batch_enabled: false
+  adaptive_micro_batch_token_budget: 100000
+  # Adaptation: full-rank replacement modules on all decoder linears + norms,
+  # initialised from the pretrained weights, firing at physics positions only.
+  replacement_modules_targets: all
+  replacement_modules_init: pretrained
+  phases:
+  - type: replacement
+    epochs: 20
+    use_prefix_kv_cache: true
+    prefix_cache_special_token: event_start
+    prefix_cache_drift_threshold: 1.0e-2
+    replacement_modules_targets: all
+    replacement_modules_init: pretrained
+
+# Post-training finetuning of fresh embedding rows for held-out processes.
+# Off by default; the one-hot encoding turns it on (it cannot encode unseen
+# processes zero-shot, unlike the structural encodings).
+embed_finetuning:
+  enabled: false
+  epochs: 100
+  lr: 0.00005
+  phases:
+  - type: full
+    epochs: 100
+
+evaluation:
+  batchsize: 20000
+  sample: true
+  save_samples: true
+  nsamples: 20000
+  classifier: true
+  force_resample: false
+  # The 10 "2 -> 1 resonance" held-out processes (single final-state particle,
+  # fixed invariant mass); dropped from every eval step. See test_split.json.
+  exclude_processes:
+  - bbx_h
+  - bbx_z
+  - ccx_z
+  - csx_wp
+  - ddx_z
+  - dux_wm
+  - scx_wm
+  - ssx_z
+  - udx_wp
+  - uux_z
+  # false -> test MSE / sampling / classifier use the sampling attention kernel
+  # (custom_flash_attn for bf16, sdpa for fp32), not the training kernel.
+  keep_train_attn_kernel: false
+  prefix_cache:
+    enabled: true
+    drift_check: false
+    drift_threshold: 1.0e-2
+    special_token: event_start
+
+classifier:
+  _target_: src.networks.classifier.BDTClassifier
+  backend: sklearn
+  cfg_preprocessing:
+    add_virtual: false
+    add_delta_r: false
+    use_3_momentum: true
+  cfg_training:
+    batchsize: 4096
+    train_test_val:
+    - 0.6
+    - 0.2
+    - 0.2
+
+plotting:
+  loss: true
+  create_mask: false
+  fourmomenta: true
+  observables: true
+  preprocessed: true
+  virtual_fourmomenta: true
+  virtual_observables: true
+  virtual_preprocessed: true
+  virtual_delta: true
+  virtual_deta_dphi: true
+  delta: true
+  deta_dphi: true
+  log_prob: false
+  reweighted: false
+  zoom_mass: true
+  zoom_range:
+  - 85
+  - 100
+  auto_ranges: true
+
+predict_3vector: true
+
+# Keep Hydra from creating output dirs, changing the working directory, or
+# hijacking logging — the experiment manages its own run_dir. Inherited by every
+# config through composition.
+hydra:
+  output_subdir: null
+  run:
+    dir: .
+  hydra_logging:
+    version: 1
+    root: null
+    disable_existing_loggers: false
+  job_logging:
+    version: 1
+    root: null
+    disable_existing_loggers: false

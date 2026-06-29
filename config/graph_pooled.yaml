@@ -1,0 +1,20 @@
+# From-scratch Transformer + DiagramEncoder in pooled mode: a single attention-
+# pooled diagram vector at the process slot. Edge labels enter keys/values
+# (bias_kv); the encoder computes in float32.
+defaults:
+  - base_graph
+  - _self_
+
+exp_name: graph_pooled
+model:
+  model_config:
+    diagram_token_config:
+      enabled: true
+      mode: pooled
+      replace_process_embedding: true
+      num_layers: 3
+      num_heads: 4
+      laplacian_pe_dim: 8
+      dropout: 0.0
+      edge_feature_mode: bias_kv
+      compute_dtype: float32

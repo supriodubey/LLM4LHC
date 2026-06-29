@@ -1,0 +1,14 @@
+# One-hot process encoding (Qwen3-VL). Held-out processes need their embedding
+# row finetuned post-training.
+defaults:
+  - base_qwen3vl
+  - _self_
+
+exp_name: encoding_qwen3_onehot
+use_usr_prompt: false
+embed_finetuning:
+  enabled: true
+  epochs: 20
+  phases:
+  - type: full
+    epochs: 20

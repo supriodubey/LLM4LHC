@@ -1,0 +1,17 @@
+# Shared base for the Qwen3-VL-backbone encoding runs. Identical to base_qwen2
+# except the backbone: a pretrained Qwen3-VL-2B (vision-language) model, whose
+# ViT path lets the Image encoding feed rendered Feynman diagrams. Overrides only
+# the model + static-data deltas; all training/eval/classifier/plotting come from
+# base_qwen2.
+defaults:
+  - base_qwen2
+  - _self_
+
+model:
+  _target_: src.models.LLM.construct_model.LLM_Qwen3VL
+  LLM_DIR: ${base_dir}/models/qwen3-vl-2b
+  head:
+    cond_dim: 2048
+data:
+  static_data_func:
+    _target_: src.models.LLM.Qwen3VL.gen_static_data.StaticDataQwen3VL.generate

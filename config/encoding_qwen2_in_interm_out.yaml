@@ -1,0 +1,7 @@
+# In-interm-out text encoding (Qwen2): the process is described in the user prompt
+# as incoming -> intermediate -> outgoing particles (the base default).
+defaults:
+  - base_qwen2
+  - _self_
+
+exp_name: encoding_qwen2_in_interm_out
