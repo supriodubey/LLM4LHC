@@ -95,8 +95,13 @@ The parton-level dataset lives at `${JETLLM_DATA}/parton/` with one directory pe
 physics process: `processes/<name>/{momenta.npy, metadata.json, diagrams/}` plus a
 top-level `metadata/` and `test_split.json` (train / held-out split). The Drell-Yan
 dataset lives at `${JETLLM_DATA}/DY/` with the same layout, one process per m_Z.
+The datasets can be downloaded here:
 
-The datasets are **not shipped with the repo** — generate them with the MadGraph
+<p align="center">
+  <a href="https://zenodo.org/records/21257432">https://zenodo.org/records/21257432</a>
+</p>
+
+Alternatively, they can be generated with the MadGraph
 pipeline documented in [`data/parton/README.md`](data/parton/README.md) (full recipe:
 MadGraph install, process catalog, run/param cards). The entry point drives MadGraph
 to produce each process's `momenta.npy`, reading the MadGraph install from `$MG5_DIR`
