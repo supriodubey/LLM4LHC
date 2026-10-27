@@ -1,0 +1,11 @@
+# pID-embedding baseline (Qwen2): no prompt and no process vector; the
+# particle-type vectors at the momentum slots are the only process information
+# (amplitude.onehot_process_vector). No held-out row fit: there is no row to fit.
+defaults:
+  - amplitude_qwen2_onehot
+  - _self_
+
+amplitude:
+  onehot_process_vector: false
+embed_finetuning:
+  enabled: false

@@ -24,6 +24,7 @@ from src.experiments.experiment import EXPERIMENTS
 # its @register_experiment decorator, populating the EXPERIMENTS dict.
 _EXPERIMENT_MODULES = (
     "src.experiments.partonlevel.experiment",
+    "src.experiments.amplitude.experiment",
 )
 
 for module_name in _EXPERIMENT_MODULES:

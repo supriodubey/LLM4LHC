@@ -1,0 +1,3 @@
+hf	ssx_wpemvex	--accept-stored-roundoff 1e-14	stored |M|^2 reproduced to 7e-15 (node architecture round-off)
+cms	bbx_wpwma	--fw-roundoff-tol 1e-13	FW reproduction 1.1e-14 round-off
+cms	ccx_wpwma	--fw-roundoff-tol 1e-13	FW reproduction 1.0e-14 round-off

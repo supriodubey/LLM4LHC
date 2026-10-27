@@ -1,0 +1,15 @@
+# One-hot zero-shot test (Qwen2): no training and no held-out row fit. The
+# trained one-hot weights (finetune.pretrained_ckpt, a run's models/model_run0.pt)
+# are tested with the held-out processes' untrained rows, on the held-out events
+# of the text encodings (the first rows of every held-out process).
+defaults:
+  - amplitude_qwen2_onehot
+  - _self_
+
+train: false
+backend:
+  use_torch_compile: false
+embed_finetuning:
+  enabled: false
+finetune:
+  pretrained_ckpt: ???

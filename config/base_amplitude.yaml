@@ -1,0 +1,272 @@
+# Shared base for the amplitude-regression runs: the frozen Qwen2.5-0.5B reads the process
+# prompt, and a trained copy of its layers reads the event-information token and the momenta
+# of every particle; a regression head predicts the standardised log|M|^2 of the event
+# (exp_type: amplitude, src/experiments/amplitude/). The defaults are the settings of the
+# runs that evaluation_scripts/amplitude plots. Standalone rather than composing
+# base_qwen2: the cfm_head head / sampling / classifier blocks have no meaning here, and a
+# merged head block would hand the regression head keys it never reads.
+# Per-encoding configs compose this base and set only the prompt keys + exp_name.
+# Paths: JETLLM_ROOT (repo root, ./models), JETLLM_DATA (parton registries),
+# JETLLM_AMPLITUDES (amplitude data root), JETLLM_RUNS. Run a config with
+#   run_scripts/amplitude/train.slurm <dataset> <config> seed=<s> run_name=<name>
+# (run_scripts/amplitude/README.md), which sets the data paths of that dataset of
+# data/amplitude/ on the command line.
+model:
+  _target_: src.models.LLM.construct_model.LLM
+  LLM_DIR: ${base_dir}/models/qwen2.5-0.5b
+  SAVE_DIR: ${run_dir}/model
+  head:
+    _target_: src.networks.amplitude_head.AmplitudeHead
+    # norm -> cond_proj (896 -> cond_dim) -> SiLU -> Linear -> SiLU -> Linear:
+    # with cond_dim = hidden_dim = 256, two hidden layers of width 256
+    cond_dim: 256
+    hidden_dim: 256
+    readout: ${amplitude.readout}
+  attn_implementation: flash_attention_2
+  model_config:
+    from_scratch: false
+
+amplitude:
+  # last | sum | mean; with incoming_slots=true only last (the last outgoing particle): sum /
+  # mean would read the incoming slots
+  readout: last
+  particle_adapter: false          # quantum numbers per momentum slot
+  log_alpha_s_into_adapter: false  # log alpha_s next to the quantum numbers
+  adapter_gate: false              # adapter output x learnable scalar starting at 0
+  # per_component: the cfm_head normalisation, (E, px, py, pz) each minus its mean over its std;
+  # global_scale: every component over one scale (unit RMS), nothing subtracted;
+  # global_median: as global_scale with the median |component| (inputs RMS ~13);
+  # partonic_frame: each event boosted to its partonic rest frame, / sqrt(shat), + log shat
+  momentum_scaling: partonic_frame
+  # auto-resume from models/*_latest.pt refuses a changed src/ (code_fingerprint.json);
+  # true only to continue deliberately across a code change
+  allow_resume_after_code_change: false
+  # the cfm_head batching, one process per batch (training.one_process_per_batch), as the
+  # runs that evaluation_scripts/amplitude plots train; false refuses it, for mixed-process
+  # batches
+  allow_one_process_per_batch: true
+  # false: outgoing particles only (as the cfm_head); the incoming momenta follow from momentum
+  # conservation, their flavours from the process conditioning
+  incoming_slots: true
+  # log alpha_s of the event (running alpha_s file), standardised over the training events:
+  #   none         not an input
+  #   particles    appended to every momentum token as one more input feature
+  #   event_token  once, at <|event_start|>: e = b + w z(log alpha_s), w trainable (starts
+  #                uniform in [-1, 1], as nn.Linear(1, hidden))
+  # (the former booleans: false = none, true = particles)
+  alpha_s_input: event_token
+  # true: one random global azimuthal rotation per training event (the cfm_head training
+  # default), the same for all particles of the event; exact for coordinates=
+  # LogPtPhiEtaLogM2 with incoming_slots=false (phi shifted) and for
+  # momentum_scaling=partonic_frame ((px', py') rotated); refused otherwise
+  rotation_augmentation: true
+  # pID embedding for a prompt encoding: true adds the one-hot encoding's particle-type
+  # vectors (one learned row per species, the particles.json id) at every momentum slot,
+  # incoming and outgoing, of a text / image encoding, without the process vector; refused for
+  # one-hot (use_usr_prompt=false), which has them already
+  type_vectors: false
+  # false drops the one-hot encoding's particle-type vectors (process vector only): the
+  # label-only control; refused for text / image encodings
+  onehot_type_vectors: true
+  # false drops the one-hot encoding's process vector at <|event_start|>, so the particle-type
+  # vectors are the only process information (the pID-embedding baseline: no prompt, no process
+  # vector); refused for text / image encodings and with embed_finetuning (nothing to fit)
+  onehot_process_vector: true
+  # null: mu_n = a + b n and sigma fitted on the training processes (needs >= 2
+  # multiplicities); {a, b, sigma}: fixed values, e.g. a full run's
+  # target_standardisation.json for a single-process run
+  target_standardisation: null
+
+exp_name: ???            # set by each per-encoding config
+exp_type: amplitude
+model_name: LLM
+run_name: null
+base_dir: ${oc.env:JETLLM_ROOT,.}
+run_dir: ${oc.env:JETLLM_RUNS,${base_dir}/runs}/${exp_name}
+# the runs folder of run_dir: with exp_name/run_name appended, the evaluation folder is
+# the run's own folder, so the trainer saves no extra end-of-training model copy elsewhere
+eval_dir: ${oc.env:JETLLM_RUNS,${base_dir}/runs}
+jobid: null
+seed: null
+debug: false
+warm_start_idx: null
+run_idx: 0
+save: true
+save_source: true
+train: true
+evaluate: true
+# (E, px, py, pz), no transform: LogPtPhiEtaLogM2 is undefined for the incoming
+# partons (pT = 0)
+coordinates: Fourmomenta
+angles_to_trigonometry: false
+use_usr_prompt: true     # the one-hot encoding overrides to false
+pad_sequence: false
+# every particle slot (incoming + outgoing) is an input and is read out
+strip_last_event_token: false
+minimalistic_chat_template: false
+user_prompt: ''
+predict_3vector: false
+
+backend:
+  dtype: float32
+  model_dtype:
+    backbone: bfloat16
+    rest: float32
+  enable_flash_sdp: true
+  enable_math_sdp: true
+  enable_mem_efficient_sdp: true
+  use_torch_compile: true
+  torch_compile_dynamic: true
+  torch_compile_mode: max-autotune-no-cudagraphs
+  torch_compile_cache_size_limit: 64
+  torch_compile_fullgraph: false
+  tf32: true
+  ddp: false
+  ddp_backend: nccl
+  ddp_find_unused_parameters: true
+  ddp_init_timeout_minutes: 90
+
+data:
+  procs: ???
+  # running alpha_s: each event's |M|^2 with its own alpha_s(mu_R), as MadGraph
+  # generated it (the evaluation's rate metric, log_rate, is exact only on this file)
+  amplitude_dir: ${oc.env:JETLLM_AMPLITUDES,${base_dir}/data/amplitudes}
+  amplitude_file: data_running_alpha.npy
+  # the cfm_head partition: val = events 60k-80k, test = 80k-100k (fixed slices),
+  # train pool = the rest; each epoch draws train_events_per_epoch events per process
+  # from the pool (9 batches of 6144)
+  subsample: null
+  dynamic_subsample: 100000
+  train_events_per_epoch: 55296
+  train_test_val:
+  - 0.6
+  - 0.2
+  - 0.2
+  # first 120k rows per process: val / test slices (60k-100k) unchanged, train pool 80k
+  max_events_per_process: 120000
+  # validation and test: the first 16384 events of the fixed slices
+  max_val_events_per_process: 16384
+  max_test_events_per_process: 16384
+  static_data_func:
+    _target_: src.models.LLM.Qwen2.gen_static_data.StaticDataQwen2.generate
+    _partial_: true
+  parton_dir: ${oc.env:JETLLM_DATA,${base_dir}/data}/parton
+  processes: null
+  exclude_from_training_file: ${data.parton_dir}/test_split.json
+
+dataloader:
+  num_workers: 8
+  prefetch_factor: 4
+  pin_memory: true
+  persistent_workers: true
+
+training:
+  es_patience: null
+  clip_grad_norm: 1.0
+  gradient_accumulation_steps: 4
+  log_epoch_fraction: 0.1
+  tb_every_n_steps: 1
+  tb_flush_every_n_steps: 200
+  optimizer: AdamW
+  lr: 5.0e-5
+  betas:
+  - 0.9
+  - 0.999
+  eps: 1.0e-08
+  weight_decay: 0.005
+  head_lr_mult: 1.0
+  embedding_lr_mult: 1.0
+  head_weight_decay: null
+  embedding_weight_decay: null
+  scheduler: null
+  epochs: 20
+  # the sampler floors each process's per-epoch events to a multiple of
+  # batch_size (drop_last): the experiment requires exact division
+  batch_size: 6144
+  val_batch_size: 8192
+  metrics_sync_every_n_steps: 50
+  # one process per batch, the processes in random order (cfm_head batching)
+  one_process_per_batch: true
+  batch_process_order: random
+  # false (the cfm_head default): the train sampler draws the same events per process in
+  # the same order every epoch, for every seed
+  per_epoch_resample: false
+  same_process_grad_accum: 1
+  validate_times_per_epoch: 1
+  full_noise_repeats: 1
+  # the only kernel resolve_phases accepts; attach_prefix_kv_to_batch uses it
+  # for single-process batches
+  prefix_attention_mode: hydragen_dq_triton
+  adaptive_micro_batch_enabled: false
+  adaptive_micro_batch_token_budget: 100000
+  replacement_modules_targets: all
+  replacement_modules_init: pretrained
+  phases:
+  - type: replacement
+    epochs: 20
+    use_prefix_kv_cache: true
+    prefix_cache_special_token: event_start
+    prefix_cache_drift_threshold: 1.0e-2
+    replacement_modules_targets: all
+    replacement_modules_init: pretrained
+    # the cfm_head default list plus the alpha_s token's w, a learned direction like the
+    # special-token vector b it is added to; set in the phase, not at training level, so the
+    # cfm_head held-out row fit (embed_finetuning) keeps training.weight_decay, as in the
+    # runs that evaluation_scripts/amplitude plots
+    no_decay_name_tags:
+    - process_embedding.
+    - type_embedding.
+    - special_token_embds.
+    - alpha_s_embedding.
+
+embed_finetuning:
+  # the cfm_head one-hot protocol (encoding_qwen2_onehot.yaml): after training, fit each
+  # held-out process's embedding row on its own train split; needs
+  # use_usr_prompt=false and data.dynamic_subsample. Evaluation then reports the
+  # held-out processes zero-shot and "[finetuned]". amplitude_qwen2_onehot.yaml turns it on.
+  enabled: false
+  epochs: 20
+  lr: 5.0e-5
+  phases:
+  - type: full
+    epochs: 20
+
+evaluation:
+  # after every validation pass: RMSE on the first N test events of every
+  # held-out process (TensorBoard amplitude/*, held_out_curve.json); monitoring
+  # only, never used to pick the checkpoint; null: held-out evaluated after
+  # training only
+  held_out_monitor_events: 2000
+  # the amplitude evaluation needs the model; `sample` is the base-experiment
+  # switch that builds it when train=false
+  sample: true
+  # the ten 2->1 held-out processes are left out, as in the cfm_head evaluation
+  exclude_processes:
+  - bbx_h
+  - bbx_z
+  - ccx_z
+  - csx_wp
+  - ddx_z
+  - dux_wm
+  - scx_wm
+  - ssx_z
+  - udx_wp
+  - uux_z
+  prefix_cache:
+    enabled: true
+    drift_check: false
+    drift_threshold: 1.0e-2
+    special_token: event_start
+
+hydra:
+  output_subdir: null
+  run:
+    dir: .
+  hydra_logging:
+    version: 1
+    root: null
+    disable_existing_loggers: false
+  job_logging:
+    version: 1
+    root: null
+    disable_existing_loggers: false

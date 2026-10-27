@@ -3,6 +3,8 @@ Embedding layers for mapping particle momenta into the LLM's hidden space.
 
 MomentumEmbedding:  Learned linear projection from 4-momenta to hidden space.
                     Overwrites pre-computed text embeddings at momentum slot positions.
+AlphaSTokenEmbedding: log alpha_s of the event added to the <|event_start|> vector
+                      (amplitude experiment).
 OneHotVectorEmbedding: Adds a learnable embedding (e.g. for particle type or process)
                        at specified positions within an existing embedding sequence.
 """
@@ -38,6 +40,9 @@ class MomentumEmbedding(nn.Module):
         in_dim = 4
         if exp_config.angles_to_trigonometry:
             in_dim += exp_config.coordinates_num_angles
+        # per-particle scalars after the four components (amplitude experiment,
+        # momentum_scaling=partonic_frame: log shat); 0 for every CFM config
+        in_dim += exp_config.momentum_extra_features
         self.in_dim = in_dim
         self.hidden_size = config.hidden_size
         # Linear projection: 4-momenta -> LLM hidden dimension
@@ -70,6 +75,31 @@ class MomentumEmbedding(nn.Module):
             momentum_features.to(device=inputs_embeds.device, dtype=inputs_embeds.dtype),
             accumulate=False,  # Replace, don't add
         )
+
+
+class AlphaSTokenEmbedding(nn.Module):
+    """log alpha_s of the event at <|event_start|> (amplitude experiment,
+    amplitude.alpha_s_input=event_token): the input vector there is
+
+        e = b + w z(log alpha_s),
+
+    b the learned <|event_start|> vector (special_token_embds), z the log alpha_s
+    of the event standardised over the training events, and w this module's
+    trainable vector. w starts as PyTorch starts nn.Linear(1, hidden_size), uniform
+    in +-1/sqrt(fan_in) = +-1, so log alpha_s enters from the first step; it stays
+    in float32 (the momentum-embedding dtype) so small updates are not rounded away.
+    """
+    def __init__(self, hidden_size: int) -> None:
+        super().__init__()
+        self.weight = nn.Parameter(torch.empty(hidden_size).uniform_(-1.0, 1.0))
+
+    def forward(self, start: torch.Tensor, z: torch.Tensor) -> torch.Tensor:
+        """start (n, hidden) the <|event_start|> vectors of n events, z (n,) their
+        standardised log alpha_s -> (n, hidden), in float32."""
+        if z.shape != (start.shape[0],):
+            raise ValueError(f"{start.shape[0]} <|event_start|> positions but log alpha_s of shape "
+                             f"{tuple(z.shape)}: one value per event, in event order")
+        return start.float() + z.float()[:, None] * self.weight.float()
 
 
 class OneHotVectorEmbedding(nn.Module):

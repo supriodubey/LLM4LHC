@@ -1,0 +1,8 @@
+# In-out text encoding (Qwen2), amplitude regression: the prompt lists the
+# incoming and outgoing particles.
+defaults:
+  - base_amplitude
+  - _self_
+
+exp_name: amplitude_qwen2_in_out
+proc_str_format: in_out

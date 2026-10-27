@@ -33,6 +33,17 @@ class MassAdapterConfig:
 
 
 @dataclass
+class ParticleAdapterConfig:
+    """Quantum numbers per momentum slot (amplitude experiment); see
+    :class:`src.models.LLM.particle_adapter.ParticleAdapter`. When ``enabled`` is
+    False the adapter is not constructed and the other fields are unused."""
+    enabled: bool = False
+    mlp_bottleneck_dim: int = 128      # the MassAdapter-shaped MLP's inner width
+    log_alpha_s: bool = False          # standardised log alpha_s next to the quantum numbers
+    gated: bool = False                # learnable scalar gate on the added vector, initialised at 0
+
+
+@dataclass
 class DiagramTokenConfig:
     """Settings for the optional per-process Feynman-diagram conditioning.
 
@@ -104,8 +115,14 @@ class BaseConfig:
             mass_adapter_config: MassAdapterConfig = None,
             diagram_token_config: DiagramTokenConfig = None,
             special_token = None,
+            particle_adapter_config: "ParticleAdapterConfig | None" = None,
             angles_to_trigonometry:bool=False,
             coordinates_num_angles:int=0,
+            momentum_extra_features:int=0,
+            alpha_s_token:bool=False,
+            type_vectors:bool=False,           # amplitude.type_vectors
+            onehot_type_vectors:bool=True,     # amplitude.onehot_type_vectors
+            onehot_process_vector:bool=True,   # amplitude.onehot_process_vector
             from_scratch=False,
             use_usr_prompt=False,
             **kwargs
@@ -115,6 +132,8 @@ class BaseConfig:
         self.vector_embedding_config = vector_embedding_config
         self.mass_adapter_config = mass_adapter_config if mass_adapter_config is not None else MassAdapterConfig()
         self.diagram_token_config = diagram_token_config if diagram_token_config is not None else DiagramTokenConfig()
+        self.particle_adapter_config = (particle_adapter_config if particle_adapter_config is not None
+                                        else ParticleAdapterConfig())
         # Filled at experiment init when ``diagram_token_config.enabled`` is True
         # (carries the loaded DiagramSet from disk into the model factory).
         # Not in the @dataclass because DiagramSet holds large tensors that
@@ -122,6 +141,17 @@ class BaseConfig:
         self.diagram_token_diagrams = None
         self.angles_to_trigonometry = angles_to_trigonometry # Expand angles to sin/cos
         self.coordinates_num_angles = coordinates_num_angles # Number of angular components
+        self.momentum_extra_features = momentum_extra_features  # Per-particle scalars after (E, px, py, pz)
+        self.alpha_s_token = alpha_s_token                  # log alpha_s of the event at <|event_start|> (amplitude)
+        # amplitude.type_vectors (type vectors for text encodings):
+        # with a prompt, add the particle-type vectors at every momentum slot as the one-hot encoding does
+        self.type_vectors = type_vectors
+        # amplitude.onehot_type_vectors (one-hot without type vectors):
+        # without a prompt, whether the particle-type vectors are added (true = the one-hot encoding)
+        self.onehot_type_vectors = onehot_type_vectors
+        # amplitude.onehot_process_vector (species only):
+        # without a prompt, whether the process vector is added at <|event_start|> (true = the one-hot encoding)
+        self.onehot_process_vector = onehot_process_vector
         self.from_scratch = from_scratch                    # If True, don't load pretrained LLM weights
         self.use_usr_prompt = use_usr_prompt                # If True, prepend a text prompt to the sequence
 
@@ -144,6 +174,7 @@ class EventGenerationConfig(BaseConfig):
             mass_adapter_config: MassAdapterConfig = None,
             diagram_token_config: DiagramTokenConfig = None,
             special_token = None,
+            particle_adapter_config: "ParticleAdapterConfig | None" = None,
             from_scratch=False,
             use_usr_prompt=False,
             **kwargs
@@ -153,6 +184,7 @@ class EventGenerationConfig(BaseConfig):
             vector_embedding_config = vector_embedding_config,
             mass_adapter_config = mass_adapter_config,
             diagram_token_config = diagram_token_config,
+            particle_adapter_config = particle_adapter_config,
             from_scratch = from_scratch,
             use_usr_prompt=use_usr_prompt,
             **kwargs

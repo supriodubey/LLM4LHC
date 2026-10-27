@@ -1,0 +1,10 @@
+# One-hot control (Qwen2): the process vector alone, without the particle-type
+# vectors (amplitude.onehot_type_vectors) and without the held-out row fit.
+defaults:
+  - amplitude_qwen2_onehot
+  - _self_
+
+amplitude:
+  onehot_type_vectors: false
+embed_finetuning:
+  enabled: false

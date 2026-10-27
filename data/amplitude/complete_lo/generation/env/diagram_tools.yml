@@ -1,0 +1,9 @@
+# Ghostscript and ImageMagick for the diagram images (images are compared pixel by pixel; these are the versions
+# the dataset was rendered with). conda env create -f env/diagram_tools.yml
+name: diagram_tools
+channels:
+  - conda-forge
+dependencies:
+  - ghostscript=10.07.1
+  - imagemagick=7.1.2_27
+# exact builds: env/diagram_tools.explicit.txt

@@ -2,8 +2,16 @@ runs/
 /data/*
 !/data/parton/
 /data/parton/processes/
+!/data/amplitude/
+/data/amplitude/*/processes/
+/config/servers/*.ini
+memory.md
 __pycache__/
 models/
+.venv/
+# the same two as links (ln -s): a pattern ending in / matches real folders only
+/models
+/.venv
 .vscode
 !src/data/
 !src/models

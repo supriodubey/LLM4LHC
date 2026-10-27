@@ -71,10 +71,12 @@ except ImportError:
 from src.models.base_config import EventGenerationConfig
 from src.models.LLM.Qwen3VL.configuration import ConfigQwen3VL
 from src.networks.base_modules.token_embd import TokenEmbd
-from src.models.LLM.embedding import MomentumEmbedding, OneHotVectorEmbedding
+from src.models.LLM.embedding import AlphaSTokenEmbedding, MomentumEmbedding, OneHotVectorEmbedding
 from src.models.LLM.mass_adapter import MassAdapter
+from src.models.LLM.particle_adapter import ParticleAdapter
 from src.networks.diagram_encoder import DiagramEncoder
 from src.networks.adacfm import AdaLNCFMHead
+from src.networks.amplitude_head import AmplitudeHead
 from src.networks.multi_noise_cfm import multi_noise_cfm_loss
 from transformers import (
     Qwen3VLModel,
@@ -150,6 +152,11 @@ class Qwen3VLTextModelMod(Qwen3VLTextModel):
         visual_pos_masks: Optional[torch.Tensor] = None,    # Boolean mask: True at image token positions
         deepstack_visual_embeds: Optional[list[torch.Tensor]] = None,  # Per-layer visual features
         return_backbone_only: bool = False,                 # Return pre-norm momentum_states for caching
+        # -- Amplitude regression (AmplitudeHead only) --
+        amp_target: Optional[torch.FloatTensor] = None,     # (B,) standardised log|M|^2 per event
+        momenta_event_idx: Optional[torch.LongTensor] = None,  # event of each momentum slot
+        has_momenta: bool = True,                           # False for a prompt-only (prefix-cache) forward
+        log_alpha_s: Optional[torch.FloatTensor] = None,    # (B,) standardised log alpha_s (alpha_s token)
         **kwargs: Unpack[TransformersKwargs],
     ):
         use_cache = use_cache if use_cache is not None else self.config.use_cache
@@ -178,6 +185,23 @@ class Qwen3VLTextModelMod(Qwen3VLTextModel):
                     positions=(proc_pos_0, proc_pos_1),
                 )
 
+            if parent_VL_model.exp_config.onehot_type_vectors:     # amplitude.onehot_type_vectors (one-hot without type vectors): false: process vector only
+                inputs_embeds = parent_VL_model.type_embedding(
+                    inputs_embeds=inputs_embeds,
+                    idx=type_idx,
+                    positions=(type_pos_0, type_pos_1),
+                )
+        elif parent_VL_model.exp_config.type_vectors and has_momenta:
+            # amplitude.type_vectors (type vectors for text encodings): a prompt
+            # encoding gets the one-hot encoding's particle-type vector e_a at every momentum slot
+            # (incoming and outgoing; type_pos = momenta_pos, type_idx = particles.json id), not the
+            # process vector. The special-token write below touches <|event_start|> only, not these
+            # slots. A prompt-only forward (building the prefix-KV cache) has no slot.
+            # type_embedding returns its input unchanged without positions: refuse; one type per slot
+            if type_idx is None or type_pos_0 is None or type_pos_1 is None:
+                raise ValueError("type_vectors: the batch has no type_idx / type_pos_0 / type_pos_1")
+            if momenta_pos_1 is None or type_idx.numel() != momenta_pos_1.numel():
+                raise ValueError("type_vectors: type_idx must align with the momentum slots")
             inputs_embeds = parent_VL_model.type_embedding(
                 inputs_embeds=inputs_embeds,
                 idx=type_idx,
@@ -208,10 +232,12 @@ class Qwen3VLTextModelMod(Qwen3VLTextModel):
                     special_token_pos0 = kwargs[key0]
                     special_token_pos1 = kwargs[key1]
                     # Broadcast the single learned embedding to every
-                    # occurrence in the batch and write it in-place.
-                    vals = parent_VL_model.special_token_embds[special_token](
-                        None
-                    ).expand(special_token_pos0.size(0), -1).to(
+                    # occurrence in the batch and write it in-place (with
+                    # the alpha_s token, plus w z(log alpha_s) per event at
+                    # <|event_start|>).
+                    vals = parent_VL_model._special_token_values(
+                        special_token, special_token_pos0.size(0), log_alpha_s
+                    ).to(
                         device=inputs_embeds.device, dtype=inputs_embeds.dtype
                     )
                     inputs_embeds = inputs_embeds.index_put(
@@ -276,7 +302,15 @@ class Qwen3VLTextModelMod(Qwen3VLTextModel):
         # the caller provides a simpler 1D/2D tensor (pure text or during
         # autoregressive step decoding) we expand it to the expected shape
         # by replicating the same position along all three axes.
-        if position_ids.dim() <= 2:
+        if (parent_VL_model._amplitude_head and position_ids.dim() == 2
+                and position_ids.shape[-1] == hidden_states.shape[1]):
+            # Amplitude path: keep the given positions (copied to all three
+            # axes). On the prefix-cached path the suffix is packed with the
+            # prompt K/V attached in the attention, not in past_key_values, so
+            # the count below would place event b's tokens at packed offsets
+            # instead of after its own prompt (P_b + s, as the collate emits).
+            position_ids = position_ids.unsqueeze(0).expand(3, -1, -1)
+        elif position_ids.dim() <= 2:
             past_seen_tokens = past_key_values.get_seq_length() if past_key_values is not None else 0
             pos = torch.arange(past_seen_tokens, past_seen_tokens + hidden_states.shape[1], device=hidden_states.device)
             position_ids = pos.view(1, 1, -1).expand(3, hidden_states.shape[0], -1)
@@ -366,6 +400,22 @@ class Qwen3VLTextModelMod(Qwen3VLTextModel):
                     visual_pos_masks,
                     deepstack_visual_embeds[i_layer],
                 )
+
+        # Amplitude regression (exp_type=amplitude): read out every momentum
+        # slot instead of the pred positions; one prediction per event. The
+        # final norm is applied after extraction, in the head dtype, as in
+        # Qwen2 (norming the bf16 stream here would round the head input).
+        if parent_VL_model._amplitude_head:
+            if not has_momenta:
+                # Prompt-only forward (build_prefix_kv_cache): the decoder layers
+                # above have filled past_key_values in place; no slot to read out.
+                if amp_target is not None or momenta_event_idx is not None:
+                    raise ValueError("amplitude targets given without momenta")
+                return {"loss": None, "prediction": None, "cond_states": None,
+                        "past_key_values": past_key_values if use_cache else None}
+            return parent_VL_model._amplitude_forward(
+                hidden_states, momenta_pos_0, momenta_pos_1,
+                amp_target, momenta_event_idx, return_backbone_only)
 
         # Final RMS-norm before extracting conditioning vectors.
         hidden_states = self.norm(hidden_states)
@@ -653,10 +703,30 @@ class EventGeneratorQwen3VL(Qwen3VLModelMod, GenerationMixin):
             self._diagram_replaces_process = False
             self._diagram_encoder_compute_dtype = "backbone"
 
+        # Particle adapter (amplitude experiment): quantum numbers per momentum
+        # slot, as in Qwen2. Built before post_init so its layers get the HF init.
+        pa_cfg = getattr(self.exp_config, "particle_adapter_config", None)
+        if pa_cfg is not None and pa_cfg.enabled:
+            self.particle_adapter: ParticleAdapter | None = ParticleAdapter(
+                hidden_size=config.hidden_size,
+                num_particles=self.exp_config.vector_embedding_config.num_particles,
+                mlp_bottleneck_dim=pa_cfg.mlp_bottleneck_dim,
+                log_alpha_s=pa_cfg.log_alpha_s,
+                gated=pa_cfg.gated,
+            )
+        else:
+            self.particle_adapter = None
+
         # --- CFM head and conditioning projection ---
         self.head: AdaLNCFMHead = head
         # Linear projection: transformer hidden_size -> CFM conditioning dim.
         self.cond_proj = nn.Linear(config.hidden_size, self.head.cond_dim)
+        # Amplitude experiment: the head regresses log|M|^2 per event from the
+        # momentum slots (see _amplitude_forward) instead of CFM per particle.
+        self._amplitude_head: bool = isinstance(head, AmplitudeHead)
+        if self.particle_adapter is not None and not self._amplitude_head:
+            raise ValueError("particle_adapter is part of the amplitude experiment (AmplitudeHead); "
+                             "its slot flags come from the amplitude collate")
 
         # --- Learned embeddings for special tokens ---
         # Each special token gets its own ``TokenEmbd`` parameter so its
@@ -684,6 +754,32 @@ class EventGeneratorQwen3VL(Qwen3VLModelMod, GenerationMixin):
 
         self.post_init()
         self.head.post_init()
+
+        # alpha_s token (amplitude experiment, amplitude.alpha_s_input=event_token):
+        # log alpha_s of the event added to the <|event_start|> vector, e = b + w z,
+        # as in Qwen2. Built after post_init so w keeps its own start (AlphaSTokenEmbedding).
+        if self.exp_config.alpha_s_token:
+            if "event_start" not in self.special_token_embds:
+                raise ValueError("the alpha_s token is written at <|event_start|>, which is not a "
+                                 f"special token of this model ({sorted(self.special_token_embds)})")
+            self.alpha_s_embedding: AlphaSTokenEmbedding | None = AlphaSTokenEmbedding(config.hidden_size)
+        else:
+            self.alpha_s_embedding = None
+
+        # amplitude.type_vectors (type vectors for text encodings):
+        # with a text / image prompt, the particle-type vectors at every momentum slot, as the
+        # one-hot encoding adds them; without a prompt they are always added
+        if self.exp_config.type_vectors and not self.exp_config.use_usr_prompt:
+            raise ValueError("type_vectors is for prompt encodings (use_usr_prompt=true); without a "
+                             "prompt the particle-type vectors are added anyway")
+        # amplitude.onehot_type_vectors (one-hot without type vectors):
+        if not self.exp_config.onehot_type_vectors and self.exp_config.use_usr_prompt:
+            raise ValueError("onehot_type_vectors=false is for the one-hot encoding (use_usr_prompt=false)")
+        # amplitude.onehot_process_vector (species only): Qwen2 only (no one-hot
+        # Qwen3-VL run); refused here rather than an untested path
+        if not getattr(self.exp_config, "onehot_process_vector", True):
+            raise NotImplementedError("onehot_process_vector=false (species only) is implemented for the "
+                                      "Qwen2 backbone only")
 
         # Set to True by ``freeze_backbone()``. The text-model forward checks
         # this flag and ``.detach()``s the post-extraction momentum_states so that
@@ -768,6 +864,14 @@ class EventGeneratorQwen3VL(Qwen3VLModelMod, GenerationMixin):
                         kwargs["diag_subidx"] = d_subidx[mask].clone()
                     if d_proc is not None:
                         kwargs["diag_proc_idx"] = d_proc[mask].clone()
+        elif self.exp_config.type_vectors:
+            # amplitude.type_vectors (type vectors for text encodings): the type vectors
+            # sit at the momentum slots, after <|event_start|>, so the cached prompt holds none;
+            # refuse a layout where one would fall inside it (this prefix forward does not add them)
+            type_pos_1 = static_data.get("type_pos_1")
+            if type_pos_1 is not None and bool((type_pos_1 < prefix_len).any()):
+                raise ValueError("type_vectors: a particle-type position lies inside the cached prefix "
+                                 f"(prefix length {prefix_len})")
 
         # Mass adapter values: aligned with ``proc_pos`` entries. Filter to
         # the prefix region so the cached prefix carries the mass
@@ -939,10 +1043,52 @@ class EventGeneratorQwen3VL(Qwen3VLModelMod, GenerationMixin):
 
         # Momentum embedding may use higher precision
         self.momentum_embedding.to(momentum_embedding_dtype)
+        if self.alpha_s_embedding is not None:
+            self.alpha_s_embedding.to(momentum_embedding_dtype)
 
         # CFM head in head_dtype (float32) for stable ODE solving
         self.cond_proj.to(head_dtype)
         self.head.to(head_dtype)
+
+    def _special_token_values(self, name: str, n: int,
+                              log_alpha_s: Optional[torch.FloatTensor]) -> torch.Tensor:
+        """The input vectors written at the n positions of special token ``name``
+        (called from the text-model forward): its learned vector b, and at
+        <|event_start|> with the alpha_s token b + w z(log alpha_s), one per event
+        (the collate's event order). A prompt-only forward (prefix KV cache, cut
+        before <|event_start|>) has no such position and needs no log alpha_s."""
+        vals = self.special_token_embds[name](None).expand(n, -1)
+        if name != "event_start" or self.alpha_s_embedding is None or n == 0:
+            return vals
+        if log_alpha_s is None:
+            raise ValueError("the alpha_s token needs log_alpha_s of every event (AmplitudeData collate)")
+        return self.alpha_s_embedding(vals, log_alpha_s.to(vals.device))
+
+    def _amplitude_forward(self, hidden_states, momenta_pos_0, momenta_pos_1,
+                           amp_target, momenta_event_idx, return_backbone_only):
+        """Amplitude readout, called from the text model after the decoder
+        layers (before its final norm): final norm and cond_proj at every
+        momentum slot, then the AmplitudeHead's per-event readout. Same as
+        EventGeneratorQwen2._amplitude_forward: per-event squared error as
+        ``loss``, standardised log|M|^2 as ``prediction``."""
+        if momenta_event_idx is None:
+            raise ValueError("the amplitude head needs momenta_event_idx (AmplitudeData collate)")
+        if return_backbone_only:
+            raise ValueError("return_backbone_only (cached head phases) is CFM-only")
+        states = hidden_states[momenta_pos_0, momenta_pos_1]
+        if self._backbone_frozen:
+            states = states.detach()
+        if self.base_dtype != self.head_dtype:
+            states = states.to(self.head_dtype)
+        cond_states = self.cond_proj(self.language_model.norm(states))
+        n_events = (int(amp_target.shape[0]) if amp_target is not None
+                    else int(momenta_event_idx.max()) + 1)
+        with torch.autocast(enabled=False, device_type="cuda"):
+            prediction = self.head(cond_states.to(self.head_dtype), momenta_event_idx, n_events)
+            loss = (None if amp_target is None
+                    else (prediction - amp_target.to(prediction.dtype)) ** 2)
+        return {"loss": loss, "prediction": prediction, "cond_states": cond_states,
+                "past_key_values": None}
 
     def set_coordinates(self, coordinates):
         """Set the coordinate system (e.g. Cartesian, (pT, eta, phi, m)) for both model and head."""
@@ -1004,6 +1150,11 @@ class EventGeneratorQwen3VL(Qwen3VLModelMod, GenerationMixin):
         # -- Cached head-training shortcut --
         momentum_states: Optional[torch.FloatTensor] = None,     # Pre-computed (post-norm) hidden states
         return_backbone_only: bool = False,                 # Return momentum_states from this forward
+        # -- Amplitude regression (AmplitudeHead only) --
+        amp_target: Optional[torch.FloatTensor] = None,      # (B,) standardised log|M|^2 per event
+        log_alpha_s: Optional[torch.FloatTensor] = None,     # (B,) standardised log alpha_s (adapter / alpha_s token)
+        momenta_event_idx: Optional[torch.LongTensor] = None,  # event of each momentum slot, momenta_pos order
+        momenta_is_incoming: Optional[torch.BoolTensor] = None,  # per momentum slot (particle adapter)
         **kwargs,
     ):
         """Forward pass for training (with CFM loss) or conditioning (without).
@@ -1020,6 +1171,18 @@ class EventGeneratorQwen3VL(Qwen3VLModelMod, GenerationMixin):
         and ``momentum_states is not None`` skips the entire backbone and runs
         only ``cond_proj + head``.
         """
+
+        if self._amplitude_head and momentum_states is not None:
+            raise ValueError("cached head-only phases are CFM-only; the amplitude head "
+                             "reads every momentum slot (run replacement / full phases)")
+        if not self._amplitude_head and (amp_target is not None or momenta_event_idx is not None):
+            raise ValueError("amplitude batch keys given to a model without an AmplitudeHead")
+        if log_alpha_s is not None and not ((self.particle_adapter is not None
+                                             and self.particle_adapter.log_alpha_s)
+                                            or self.alpha_s_embedding is not None):
+            raise ValueError("log_alpha_s given but neither the particle adapter nor the alpha_s token reads it")
+        if momenta_is_incoming is not None and self.particle_adapter is None:
+            raise ValueError("momenta_is_incoming given but the model has no particle adapter")
 
         # ----- Cached head-training shortcut: skip the entire backbone -----
         if momentum_states is not None:
@@ -1065,6 +1228,16 @@ class EventGeneratorQwen3VL(Qwen3VLModelMod, GenerationMixin):
                     momenta=momenta,
                     positions=(momenta_pos_0, momenta_pos_1),
                 )
+                if self.particle_adapter is not None:
+                    if momenta_is_incoming is None or type_idx is None:
+                        raise ValueError("the particle adapter needs momenta_is_incoming and "
+                                         "type_idx for every momentum slot")
+                    if type_idx.numel() != momenta_pos_1.numel():
+                        raise ValueError("type_idx must align with the momentum slots")
+                    inputs_embeds = self.particle_adapter(
+                        inputs_embeds, (momenta_pos_0, momenta_pos_1), type_idx,
+                        momenta_is_incoming,
+                        None if log_alpha_s is None else log_alpha_s[momenta_event_idx])
         else:
             inputs_embeds = self.embed_tokens(input_ids)
 
@@ -1139,6 +1312,10 @@ class EventGeneratorQwen3VL(Qwen3VLModelMod, GenerationMixin):
             visual_pos_masks=visual_pos_masks,
             deepstack_visual_embeds=deepstack_visual_embeds,
             return_backbone_only=return_backbone_only,
+            amp_target=amp_target,
+            momenta_event_idx=momenta_event_idx,
+            has_momenta=momenta is not None,
+            log_alpha_s=log_alpha_s,
             **kwargs,
         )
 
@@ -1187,6 +1364,9 @@ class EventGeneratorQwen3VL(Qwen3VLModelMod, GenerationMixin):
         dict
             Sampling context consumed by ``sample()``.
         """
+        if self.exp_config.type_vectors:
+            # amplitude.type_vectors (type vectors for text encodings): regression only
+            raise NotImplementedError("type_vectors (amplitude regression) is not wired into sampling")
         # ``safe_prefix_len`` is only ever non-None when
         # ``evaluation.sample_with_train_attn`` (Layout-B) is on, which
         # ``sample_process`` passes uniformly to every backbone. The

@@ -1,0 +1,14 @@
+# One-hot process encoding (Qwen2), amplitude regression: a learned process
+# vector at <|event_start|> and a particle-type vector per momentum slot. After
+# training, each held-out process's row is fitted on its own train split (the
+# cfm_head protocol, encoding_qwen2_onehot); evaluation reports the held-out
+# processes zero-shot and "[finetuned]". amplitude_qwen2_onehot_zeroshot.yaml
+# tests the trained weights without the fit.
+defaults:
+  - base_amplitude
+  - _self_
+
+exp_name: amplitude_qwen2_onehot
+use_usr_prompt: false
+embed_finetuning:
+  enabled: true

@@ -1,0 +1,6 @@
+# Frozen before any training. Verify with: sha256sum -c parton/standard_versions.FROZEN.txt
+# Check-only rule (stage w4): a variant is trained only if >= 1% of its shared rows have
+# |ln(M_variant/M_standard)| > 0.05; otherwise it is check-only.
+# Counts: 950 training variants, 199 check-only (family a: zboson 1; family b: parent 197, __ew 1).
+# The release was validated with check_standard_versions.py (0 errors), validate_dataset.py (0 errors, 0 warnings)
+# and the loader dry run (2650/2501/149).

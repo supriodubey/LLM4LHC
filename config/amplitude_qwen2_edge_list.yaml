@@ -1,0 +1,10 @@
+# Edge-list encoding (Qwen2), amplitude regression: the in-interm-out string
+# followed by every diagram's edge list (files sorted by name).
+defaults:
+  - base_amplitude
+  - _self_
+
+exp_name: amplitude_qwen2_edge_list
+use_diagram_text: true
+diagram_source: edgelists
+use_image_input: false

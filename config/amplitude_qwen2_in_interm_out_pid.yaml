@@ -1,0 +1,9 @@
+# In-interm-out text encoding (Qwen2) with the pID embedding: the one-hot
+# encoding's particle-type vectors added at every momentum slot
+# (amplitude.type_vectors).
+defaults:
+  - amplitude_qwen2_in_interm_out
+  - _self_
+
+amplitude:
+  type_vectors: true

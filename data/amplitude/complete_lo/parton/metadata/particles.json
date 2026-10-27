@@ -1,0 +1,215 @@
+{
+  "num_particles": 30,
+  "particles": [
+    {
+      "id": 0,
+      "name": "u",
+      "pdg_id": 2,
+      "mass_gev": 0.0,
+      "is_antiparticle": false
+    },
+    {
+      "id": 1,
+      "name": "d",
+      "pdg_id": 1,
+      "mass_gev": 0.0,
+      "is_antiparticle": false
+    },
+    {
+      "id": 2,
+      "name": "s",
+      "pdg_id": 3,
+      "mass_gev": 0.0,
+      "is_antiparticle": false
+    },
+    {
+      "id": 3,
+      "name": "c",
+      "pdg_id": 4,
+      "mass_gev": 0.0,
+      "is_antiparticle": false
+    },
+    {
+      "id": 4,
+      "name": "b",
+      "pdg_id": 5,
+      "mass_gev": 4.7,
+      "is_antiparticle": false
+    },
+    {
+      "id": 5,
+      "name": "t",
+      "pdg_id": 6,
+      "mass_gev": 173.0,
+      "is_antiparticle": false
+    },
+    {
+      "id": 6,
+      "name": "u~",
+      "pdg_id": -2,
+      "mass_gev": 0.0,
+      "is_antiparticle": true
+    },
+    {
+      "id": 7,
+      "name": "d~",
+      "pdg_id": -1,
+      "mass_gev": 0.0,
+      "is_antiparticle": true
+    },
+    {
+      "id": 8,
+      "name": "s~",
+      "pdg_id": -3,
+      "mass_gev": 0.0,
+      "is_antiparticle": true
+    },
+    {
+      "id": 9,
+      "name": "c~",
+      "pdg_id": -4,
+      "mass_gev": 0.0,
+      "is_antiparticle": true
+    },
+    {
+      "id": 10,
+      "name": "b~",
+      "pdg_id": -5,
+      "mass_gev": 4.7,
+      "is_antiparticle": true
+    },
+    {
+      "id": 11,
+      "name": "t~",
+      "pdg_id": -6,
+      "mass_gev": 173.0,
+      "is_antiparticle": true
+    },
+    {
+      "id": 12,
+      "name": "e-",
+      "pdg_id": 11,
+      "mass_gev": 0.0,
+      "is_antiparticle": false
+    },
+    {
+      "id": 13,
+      "name": "mu-",
+      "pdg_id": 13,
+      "mass_gev": 0.0,
+      "is_antiparticle": false
+    },
+    {
+      "id": 14,
+      "name": "ta-",
+      "pdg_id": 15,
+      "mass_gev": 1.777,
+      "is_antiparticle": false
+    },
+    {
+      "id": 15,
+      "name": "e+",
+      "pdg_id": -11,
+      "mass_gev": 0.0,
+      "is_antiparticle": true
+    },
+    {
+      "id": 16,
+      "name": "mu+",
+      "pdg_id": -13,
+      "mass_gev": 0.0,
+      "is_antiparticle": true
+    },
+    {
+      "id": 17,
+      "name": "ta+",
+      "pdg_id": -15,
+      "mass_gev": 1.777,
+      "is_antiparticle": true
+    },
+    {
+      "id": 18,
+      "name": "ve",
+      "pdg_id": 12,
+      "mass_gev": 0.0,
+      "is_antiparticle": false
+    },
+    {
+      "id": 19,
+      "name": "vm",
+      "pdg_id": 14,
+      "mass_gev": 0.0,
+      "is_antiparticle": false
+    },
+    {
+      "id": 20,
+      "name": "vt",
+      "pdg_id": 16,
+      "mass_gev": 0.0,
+      "is_antiparticle": false
+    },
+    {
+      "id": 21,
+      "name": "ve~",
+      "pdg_id": -12,
+      "mass_gev": 0.0,
+      "is_antiparticle": true
+    },
+    {
+      "id": 22,
+      "name": "vm~",
+      "pdg_id": -14,
+      "mass_gev": 0.0,
+      "is_antiparticle": true
+    },
+    {
+      "id": 23,
+      "name": "vt~",
+      "pdg_id": -16,
+      "mass_gev": 0.0,
+      "is_antiparticle": true
+    },
+    {
+      "id": 24,
+      "name": "g",
+      "pdg_id": 21,
+      "mass_gev": 0.0,
+      "is_antiparticle": false
+    },
+    {
+      "id": 25,
+      "name": "a",
+      "pdg_id": 22,
+      "mass_gev": 0.0,
+      "is_antiparticle": false
+    },
+    {
+      "id": 26,
+      "name": "z",
+      "pdg_id": 23,
+      "mass_gev": 91.188,
+      "is_antiparticle": false
+    },
+    {
+      "id": 27,
+      "name": "w+",
+      "pdg_id": 24,
+      "mass_gev": 80.419,
+      "is_antiparticle": false
+    },
+    {
+      "id": 28,
+      "name": "w-",
+      "pdg_id": -24,
+      "mass_gev": 80.419,
+      "is_antiparticle": true
+    },
+    {
+      "id": 29,
+      "name": "h",
+      "pdg_id": 25,
+      "mass_gev": 125.0,
+      "is_antiparticle": false
+    }
+  ]
+}

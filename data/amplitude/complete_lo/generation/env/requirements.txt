@@ -1,0 +1,5 @@
+# Python 3.11 (the dataset used 3.11.5) with these packages; numpy.f2py builds the matrix elements (needs gfortran,
+# GCC 13.2.0 was used; meson is not needed under Python 3.11, f2py uses its distutils backend there).
+numpy==2.4.6
+pillow==12.3.0
+six==1.17.0

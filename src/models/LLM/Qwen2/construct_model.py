@@ -40,6 +40,7 @@ from src.models.base_config import (
     VectorEmbeddingConfig,
     MassAdapterConfig,
     DiagramTokenConfig,
+    ParticleAdapterConfig,
 )
 from src.networks.diagram_encoder import DiagramSet
 from src.models.LLM.Qwen2.processing import EventProcessor
@@ -87,6 +88,7 @@ def get_llm(
     # serialize them).
     raw_mass_cfg = None
     raw_diag_cfg = None
+    raw_particle_cfg = None
     if model_config is None:
         model_config = ConfigQwen2()
     elif not isinstance(model_config, ConfigQwen2):
@@ -95,6 +97,7 @@ def get_llm(
             model_config = OmegaConf.to_container(model_config, resolve=True)
         raw_mass_cfg = model_config.pop("mass_adapter_config", None)
         raw_diag_cfg = model_config.pop("diagram_token_config", None)
+        raw_particle_cfg = model_config.pop("particle_adapter_config", None)
         model_config = ConfigQwen2(**model_config)
 
 
@@ -307,15 +310,36 @@ def get_llm(
                     "no attention over graph nodes). Set edge_feature_mode='bias' "
                     "or choose mode='pooled'/'per_diagram'."
                 )
+        # Particle adapter (amplitude experiment): same pattern as mass_adapter_config.
+        if raw_particle_cfg is None:
+            particle_cfg = ParticleAdapterConfig()
+        else:
+            accepted_particle = {f.name for f in dataclass_fields(ParticleAdapterConfig)}
+            unknown_particle = set(raw_particle_cfg) - accepted_particle
+            if unknown_particle:
+                raise ValueError(
+                    f"particle_adapter contains unknown keys {sorted(unknown_particle)}. "
+                    f"Accepted keys: {sorted(accepted_particle)}."
+                )
+            particle_cfg = ParticleAdapterConfig(**raw_particle_cfg)
         model_config.exp_config = EventGenerationConfig(
             vector_embedding_config=vec_cfg,
             mass_adapter_config=mass_cfg,
             diagram_token_config=diag_cfg,
+            particle_adapter_config=particle_cfg,
             special_token=model_config.special_token,
             from_scratch=getattr(model_config, "from_scratch", False),
             use_usr_prompt=getattr(model_config, "use_usr_prompt", False),
             angles_to_trigonometry=getattr(model_config, "angles_to_trigonometry", False),
             coordinates_num_angles=getattr(model_config, "coordinates_num_angles", 0),
+            momentum_extra_features=getattr(model_config, "momentum_extra_features", 0),
+            alpha_s_token=getattr(model_config, "alpha_s_token", False),
+            # amplitude.type_vectors (type vectors for text encodings): set by the amplitude experiment
+            type_vectors=getattr(model_config, "type_vectors", False),
+            # amplitude.onehot_type_vectors (one-hot without type vectors): set by the amplitude experiment
+            onehot_type_vectors=getattr(model_config, "onehot_type_vectors", True),
+            # amplitude.onehot_process_vector (species only): set by the amplitude experiment
+            onehot_process_vector=getattr(model_config, "onehot_process_vector", True),
         )
 
         # Load the Feynman-diagram set when the encoder is enabled. Prefer

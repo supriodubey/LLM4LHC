@@ -1,0 +1,75 @@
+bsx_bsx	heldout_std	heldout_G_no_heavy	b s~ > b s~ QCD<=2 QED<=2
+bsx_bsxa	heldout_std	heldout_G_no_heavy	b s~ > b s~ a QCD<=3 QED<=3
+bsx_bsxh	heldout_std	heldout_D_single_Z_or_H	b s~ > b s~ h QCD<=3 QED<=3
+bsx_bsxz	heldout_std	heldout_D_single_Z_or_H	b s~ > b s~ z QCD<=3 QED<=3
+bsx_gbsx	heldout_std	heldout_G_no_heavy	b s~ > g b s~ QCD<=3 QED<=3
+bsx_tsxwm	heldout_std	heldout_B_top_W	b s~ > t s~ w- QCD<=3 QED<=3
+cb_cb	heldout_std	heldout_G_no_heavy	c b > c b QCD<=2 QED<=2
+cb_cba	heldout_std	heldout_G_no_heavy	c b > c b a QCD<=3 QED<=3
+cb_cbh	heldout_std	heldout_D_single_Z_or_H	c b > c b h QCD<=3 QED<=3
+cb_cbz	heldout_std	heldout_D_single_Z_or_H	c b > c b z QCD<=3 QED<=3
+cb_ctwm	heldout_std	heldout_B_top_W	c b > c t w- QCD<=3 QED<=3
+cb_gcb	heldout_std	heldout_G_no_heavy	c b > g c b QCD<=3 QED<=3
+cb_sbwp	heldout_std	heldout_C_single_W	c b > s b w+ QCD<=3 QED<=3
+cux_cux	heldout_std	heldout_G_no_heavy	c u~ > c u~ QCD<=2 QED<=2
+cux_cuxa	heldout_std	heldout_G_no_heavy	c u~ > c u~ a QCD<=3 QED<=3
+cux_cuxz	heldout_std	heldout_D_single_Z_or_H	c u~ > c u~ z QCD<=3 QED<=3
+cux_gcux	heldout_std	heldout_G_no_heavy	c u~ > g c u~ QCD<=3 QED<=3
+cxbx_cxbx	heldout_std	heldout_G_no_heavy	c~ b~ > c~ b~ QCD<=2 QED<=2
+cxbx_cxbxa	heldout_std	heldout_G_no_heavy	c~ b~ > c~ b~ a QCD<=3 QED<=3
+cxbx_cxbxh	heldout_std	heldout_D_single_Z_or_H	c~ b~ > c~ b~ h QCD<=3 QED<=3
+cxbx_cxbxz	heldout_std	heldout_D_single_Z_or_H	c~ b~ > c~ b~ z QCD<=3 QED<=3
+cxbx_cxtxwp	heldout_std	heldout_B_top_W	c~ b~ > c~ t~ w+ QCD<=3 QED<=3
+cxbx_gcxbx	heldout_std	heldout_G_no_heavy	c~ b~ > g c~ b~ QCD<=3 QED<=3
+cxbx_sxbxwm	heldout_std	heldout_C_single_W	c~ b~ > s~ b~ w- QCD<=3 QED<=3
+ds_ds	heldout_std	heldout_G_no_heavy	d s > d s QCD<=2 QED<=2
+ds_dsa	heldout_std	heldout_G_no_heavy	d s > d s a QCD<=3 QED<=3
+ds_dsz	heldout_std	heldout_D_single_Z_or_H	d s > d s z QCD<=3 QED<=3
+ds_gds	heldout_std	heldout_G_no_heavy	d s > g d s QCD<=3 QED<=3
+gs_sbbx	heldout_std	heldout_G_no_heavy	g s > s b b~ QCD<=3 QED<=3
+gs_sccx	heldout_std	heldout_G_no_heavy	g s > s c c~ QCD<=3 QED<=3
+gs_sttx	heldout_std	heldout_E_ttbar	g s > s t t~ QCD<=3 QED<=3
+sb_gsb	heldout_std	heldout_G_no_heavy	s b > g s b QCD<=3 QED<=3
+sb_sb	heldout_std	heldout_G_no_heavy	s b > s b QCD<=2 QED<=2
+sb_sba	heldout_std	heldout_G_no_heavy	s b > s b a QCD<=3 QED<=3
+sb_sbh	heldout_std	heldout_D_single_Z_or_H	s b > s b h QCD<=3 QED<=3
+ssx_ddx	heldout_std	heldout_G_no_heavy	s s~ > d d~ QCD<=2 QED<=2
+ssx_ddxa	heldout_std	heldout_G_no_heavy	s s~ > d d~ a QCD<=3 QED<=3
+ssx_ddxz	heldout_std	heldout_D_single_Z_or_H	s s~ > d d~ z QCD<=3 QED<=3
+ssx_duxwp	heldout_std	heldout_C_single_W	s s~ > d u~ w+ QCD<=3 QED<=3
+ssx_gddx	heldout_std	heldout_G_no_heavy	s s~ > g d d~ QCD<=3 QED<=3
+ssx_udxwm	heldout_std	heldout_C_single_W	s s~ > u d~ w- QCD<=3 QED<=3
+sxsx_gsxsx	heldout_std	heldout_G_no_heavy	s~ s~ > g s~ s~ QCD<=3 QED<=3
+sxsx_sxsx	heldout_std	heldout_G_no_heavy	s~ s~ > s~ s~ QCD<=2 QED<=2
+sxsx_sxsxa	heldout_std	heldout_G_no_heavy	s~ s~ > s~ s~ a QCD<=3 QED<=3
+sxsx_sxsxz	heldout_std	heldout_D_single_Z_or_H	s~ s~ > s~ s~ z QCD<=3 QED<=3
+gs_cwmh	processes	train_A_multiboson	g s > c w- h
+ccx_wpwmz	processes	train_A_multiboson	c c~ > w+ w- z
+bbx_gwpwm	processes	train_A_multiboson	b b~ > g w+ w-
+ccx_wpwma	processes	train_A_multiboson	c c~ > w+ w- a
+bbx_wpwma	processes	train_A_multiboson	b b~ > w+ w- a
+gu_uzz	processes	train_A_multiboson	g u > u z z
+ddx_gzh	processes	train_A_multiboson	d d~ > g z h
+uux_azh	processes	train_A_multiboson	u u~ > a z h
+bcx_tcxwm__all	processes	train_B_top_W	b c~ > t c~ w- QCD<=2 QED<=3
+bbx_btxwp__all	processes	train_B_top_W	b b~ > b t~ w+ QCD<=2 QED<=3
+ubx_utxwp__all	processes	train_B_top_W	u b~ > u t~ w+ QCD<=2 QED<=3
+ccx_btxwp__all	processes	train_B_top_W	c c~ > b t~ w+ QCD<=2 QED<=3
+dbx_dtxwp__all	processes	train_B_top_W	d b~ > d t~ w+ QCD<=2 QED<=3
+bbx_csxwm__all	processes	train_C_single_W	b b~ > c s~ w- QCD<=2 QED<=3
+csx_wpa	processes	train_C_single_W	c s~ > w+ a
+uux_wmmupvm	processes	train_C_single_W	u u~ > w- mu+ vm
+ddx_scxwp__all	processes	train_C_single_W	d d~ > s c~ w+ QCD<=2 QED<=3
+db_ubwm__all	processes	train_C_single_W	d b > u b w- QCD<=2 QED<=3
+gg_ssxz	processes	train_D_single_Z_or_H	g g > s s~ z
+ubx_ubxz__all	processes	train_D_single_Z_or_H	u b~ > u b~ z QCD<=2 QED<=3
+cc_ccz__all	processes	train_D_single_Z_or_H	c c > c c z QCD<=2 QED<=3
+bsx_tcxh	processes	train_D_single_Z_or_H	b s~ > t c~ h
+gcx_tcxtx__all	processes	train_E_ttbar	g c~ > t c~ t~ QCD<=3 QED<=2
+bbx_ttxz__all	processes	train_E_ttbar	b b~ > t t~ z QCD<=2 QED<=3
+ssx_ttxh__all	processes	train_E_ttbar	s s~ > t t~ h QCD<=2 QED<=3
+ccx_ttxh__all	processes	train_E_ttbar	c c~ > t t~ h QCD<=2 QED<=3
+sbx_ctx	processes	train_F_single_top	s b~ > c t~
+csx_tbx	processes	train_F_single_top	c s~ > t b~
+gg_ccx	processes	train_G_no_heavy	g g > c c~
+gdx_dxemep	processes	train_G_no_heavy	g d~ > d~ e- e+

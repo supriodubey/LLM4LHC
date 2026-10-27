@@ -1,0 +1,8 @@
+# In-interm-out text encoding (Qwen2), amplitude regression: incoming,
+# intermediate and outgoing particles.
+defaults:
+  - base_amplitude
+  - _self_
+
+exp_name: amplitude_qwen2_in_interm_out
+proc_str_format: in_interm_out
